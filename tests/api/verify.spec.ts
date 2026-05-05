@@ -39,4 +39,15 @@ describe('/api/verify', () => {
     })
     expect(response.status).toBe(401)
   })
+
+  it('returns 401 with token same length but one bit different', async () => {
+    const real = import.meta.env.NUXT_SITE_TOKEN as string
+    expect(real).toBeTruthy()
+    const tweaked = `${real.slice(0, -1)}${real.slice(-1) === 'a' ? 'b' : 'a'}`
+    expect(tweaked.length).toBe(real.length)
+    const response = await fetch('/api/verify', {
+      headers: { Authorization: `Bearer ${tweaked}` },
+    })
+    expect(response.status).toBe(401)
+  })
 })

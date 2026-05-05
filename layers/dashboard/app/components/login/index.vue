@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 const { t } = useI18n()
 const { previewMode } = useRuntimeConfig().public
-const { setToken, removeToken } = useAuthToken()
+const { setSession, clearSession, setToken, removeToken } = useAuthToken()
 
 const token = ref('')
 const error = ref('')
@@ -24,11 +24,29 @@ async function handleSubmit() {
   }
 
   try {
+    // 1. Verify the token before persisting it anywhere.
+    await $fetch('/api/verify', {
+      headers: { Authorization: `Bearer ${token.value}` },
+    })
+
+    // 2. Exchange the bearer for an HttpOnly session cookie. The cookie is
+    //    set by the server; we only retain the CSRF token in client memory
+    //    so we can pass it on state-changing requests.
+    const { csrf } = await $fetch<{ csrf: string }>('/api/login', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token.value}` },
+    })
+    setSession(csrf)
+
+    // 3. Bearer is also kept in localStorage as a fallback for non-cookie
+    //    automation paths (toggle-able). Dashboard prefers the session
+    //    cookie which is HttpOnly.
     setToken(token.value)
-    await useAPI('/api/verify')
+
     navigateTo('/dashboard')
   }
   catch (e) {
+    clearSession()
     removeToken()
     console.error(e)
     toast.error(t('login.failed'), {
@@ -84,7 +102,6 @@ async function handleSubmit() {
           <AlertTitle>{{ $t('login.tips') }}</AlertTitle>
           <AlertDescription>
             {{ $t('login.preview_token') }}
-            <code class="font-mono text-green-500">SinkCool</code>
           </AlertDescription>
         </Alert>
 

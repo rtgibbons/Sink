@@ -2,6 +2,20 @@ import process from 'node:process'
 import tailwindcss from '@tailwindcss/vite'
 import { currentLocales } from './i18n/i18n'
 
+// Resolve the site token at build/runtime. In production we MUST have an
+// explicit NUXT_SITE_TOKEN — fail closed rather than silently generating a
+// random per-deploy UUID that nobody can use to log in. In dev, fall back to
+// a session-only random and warn loudly.
+function resolveSiteToken(): string {
+  const explicit = process.env.NUXT_SITE_TOKEN
+  if (explicit && explicit.length >= 8) return explicit
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('NUXT_SITE_TOKEN is required in production. Set it via `wrangler secret put NUXT_SITE_TOKEN`.')
+  }
+  console.warn('[nuxt.config] NUXT_SITE_TOKEN is unset; generating a session-only random token (DEV ONLY).')
+  return crypto.randomUUID()
+}
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   extends: ['./layers/dashboard'],
@@ -19,7 +33,7 @@ export default defineNuxtConfig({
     classSuffix: '',
   },
   runtimeConfig: {
-    siteToken: process.env.NUXT_SITE_TOKEN || crypto.randomUUID(),
+    siteToken: resolveSiteToken(),
     redirectStatusCode: '301',
     linkCacheTtl: 60,
     redirectWithQuery: false,
@@ -76,7 +90,10 @@ export default defineNuxtConfig({
     },
     timing: true,
     openAPI: {
-      production: 'runtime',
+      // Public OpenAPI docs are gated. Set NUXT_OPENAPI_RUNTIME=true to
+      // expose runtime docs (which are then guarded by admin auth via
+      // server/middleware/3.docs-auth.ts).
+      production: process.env.NUXT_OPENAPI_RUNTIME === 'true' ? 'runtime' : false,
       meta: {
         title: 'Sink API',
         description: 'A Simple / Speedy / Secure Link Shortener with Analytics, 100% run on Cloudflare.',
