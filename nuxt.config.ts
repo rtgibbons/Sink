@@ -2,15 +2,19 @@ import process from 'node:process'
 import tailwindcss from '@tailwindcss/vite'
 import { currentLocales } from './i18n/i18n'
 
-// Resolve the site token at build/runtime. In production we MUST have an
-// explicit NUXT_SITE_TOKEN — fail closed rather than silently generating a
-// random per-deploy UUID that nobody can use to log in. In dev, fall back to
-// a session-only random and warn loudly.
+// Resolve the site token. NUXT_SITE_TOKEN is the only acceptable production
+// value and must be provided at runtime via `wrangler secret put`. Build /
+// type-check / preview environments fall back to a sentinel placeholder so
+// the build does not bake a real token into artifacts. The auth middleware
+// rejects the placeholder at request time when NODE_ENV=production.
+const SITE_TOKEN_PLACEHOLDER = '__nuxt_site_token_required__'
 function resolveSiteToken(): string {
   const explicit = process.env.NUXT_SITE_TOKEN
-  if (explicit && explicit.length >= 8) return explicit
+  if (explicit && explicit.length >= 8)
+    return explicit
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('NUXT_SITE_TOKEN is required in production. Set it via `wrangler secret put NUXT_SITE_TOKEN`.')
+    console.warn('[nuxt.config] NUXT_SITE_TOKEN missing at config-load time; runtime auth will fail closed until a Workers secret is bound.')
+    return SITE_TOKEN_PLACEHOLDER
   }
   console.warn('[nuxt.config] NUXT_SITE_TOKEN is unset; generating a session-only random token (DEV ONLY).')
   return crypto.randomUUID()

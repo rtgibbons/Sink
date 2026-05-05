@@ -8,9 +8,9 @@ const PRIVATE_IPV4_PATTERNS: RegExp[] = [
   /^10\./, // 10.0.0.0/8
   /^127\./, // 127.0.0.0/8 loopback
   /^169\.254\./, // 169.254.0.0/16 link-local
-  /^172\.(1[6-9]|2[0-9]|3[0-1])\./, // 172.16.0.0/12
+  /^172\.(1[6-9]|2\d|3[01])\./, // 172.16.0.0/12
   /^192\.168\./, // 192.168.0.0/16
-  /^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\./, // 100.64.0.0/10 CGNAT
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, // 100.64.0.0/10 CGNAT
 ]
 
 const BLOCKED_HOSTNAMES = new Set([
@@ -25,9 +25,11 @@ const ALLOWED_PORTS = new Set(['', '80', '443'])
 
 function isIpv4(host: string): boolean {
   const parts = host.split('.')
-  if (parts.length !== 4) return false
+  if (parts.length !== 4)
+    return false
   return parts.every((p) => {
-    if (!/^\d+$/.test(p)) return false
+    if (!/^\d+$/.test(p))
+      return false
     const n = Number(p)
     return n >= 0 && n <= 255
   })
@@ -40,14 +42,18 @@ function isPrivateIpv4(host: string): boolean {
 function isBlockedIpv6(host: string): boolean {
   // host inside brackets per WHATWG URL parsing
   const inner = host.replace(/^\[|\]$/g, '').toLowerCase()
-  if (inner === '::1' || inner === '::') return true
+  if (inner === '::1' || inner === '::')
+    return true
   // link-local fe80::/10
-  if (/^fe[89ab][0-9a-f]?:/.test(inner)) return true
+  if (/^fe[89ab][0-9a-f]?:/.test(inner))
+    return true
   // unique-local fc00::/7
-  if (/^f[cd][0-9a-f]{0,2}:/.test(inner)) return true
+  if (/^f[cd][0-9a-f]{0,2}:/.test(inner))
+    return true
   // IPv4-mapped private (::ffff:127.0.0.1 etc.)
   const v4Mapped = inner.match(/::ffff:([0-9.]+)$/)
-  if (v4Mapped && isIpv4(v4Mapped[1]!) && isPrivateIpv4(v4Mapped[1]!)) return true
+  if (v4Mapped && isIpv4(v4Mapped[1]!) && isPrivateIpv4(v4Mapped[1]!))
+    return true
   return false
 }
 

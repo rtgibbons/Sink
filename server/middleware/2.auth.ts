@@ -20,7 +20,8 @@ async function sha256Hex(input: string): Promise<string> {
 }
 
 function constTimeStrEq(a: string, b: string): boolean {
-  if (a.length !== b.length) return false
+  if (a.length !== b.length)
+    return false
   let diff = 0
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
   return diff === 0
@@ -33,13 +34,15 @@ interface SessionData {
 
 async function readSession(event: import('h3').H3Event, sid: string): Promise<SessionData | null> {
   const { cloudflare } = event.context
-  if (!cloudflare?.env?.KV) return null
+  if (!cloudflare?.env?.KV)
+    return null
   const v = await cloudflare.env.KV.get(`session:${sid}`, { type: 'json' })
   return (v as SessionData | null) ?? null
 }
 
 export default eventHandler(async (event) => {
-  if (!event.path.startsWith('/api/')) return
+  if (!event.path.startsWith('/api/'))
+    return
 
   // Tighter rate limit on /api/verify since it's the brute-force surface.
   if (event.path === '/api/verify') {
@@ -51,6 +54,13 @@ export default eventHandler(async (event) => {
   }
 
   const { siteToken } = useRuntimeConfig(event)
+
+  // Fail closed if the runtime token is missing/placeholder. This catches the
+  // case where Workers Secrets were not bound to the deployment.
+  if (!siteToken || siteToken === '__nuxt_site_token_required__' || siteToken.length < 8) {
+    throw createError({ status: 503, statusText: 'Server is not configured (NUXT_SITE_TOKEN missing).' })
+  }
+
   const expectedHash = await sha256Hex(siteToken)
 
   const bearer = getHeader(event, 'Authorization')?.replace(/^Bearer\s+/, '')

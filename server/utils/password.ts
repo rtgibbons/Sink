@@ -39,7 +39,8 @@ function fromBase64Url(s: string): Uint8Array {
 }
 
 function constantTimeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false
+  if (a.length !== b.length)
+    return false
   let diff = 0
   for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!
   return diff === 0
@@ -60,8 +61,10 @@ async function pbkdf2Derive(plaintext: string, salt: Uint8Array): Promise<Uint8A
     false,
     ['deriveBits'],
   )
+  // Cast salt buffer to ArrayBuffer for the WebCrypto BufferSource constraint.
+  const saltBuffer = salt.buffer.slice(salt.byteOffset, salt.byteOffset + salt.byteLength) as ArrayBuffer
   const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITERATIONS },
+    { name: 'PBKDF2', hash: 'SHA-256', salt: saltBuffer, iterations: PBKDF2_ITERATIONS },
     baseKey,
     KEY_BYTES * 8,
   )
@@ -79,7 +82,8 @@ export async function hashLinkPassword(plaintext: string): Promise<PasswordVerif
 }
 
 export async function verifyLinkPassword(plaintext: string, verifier: PasswordVerifier): Promise<boolean> {
-  if (verifier.passwordAlgo !== ALGO_V1) return false
+  if (verifier.passwordAlgo !== ALGO_V1)
+    return false
   let salt: Uint8Array
   let expected: Uint8Array
   try {
@@ -122,12 +126,15 @@ export async function issueConfirmToken(secret: string, slug: string, nowSec: nu
 }
 
 export async function verifyConfirmToken(secret: string, slug: string, token: string, nowSec: number = Math.floor(Date.now() / 1000)): Promise<boolean> {
-  if (!token || typeof token !== 'string') return false
+  if (!token || typeof token !== 'string')
+    return false
   const parts = token.split('.')
-  if (parts.length !== 3) return false
+  if (parts.length !== 3)
+    return false
   const [expStr, nonce, sigB64] = parts
   const exp = Number(expStr)
-  if (!Number.isFinite(exp) || exp < nowSec) return false
+  if (!Number.isFinite(exp) || exp < nowSec)
+    return false
   const payload = `${slug}|${exp}|${nonce}`
   const expected = await hmacSha256(secret, payload)
   let provided: Uint8Array

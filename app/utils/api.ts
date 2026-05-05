@@ -16,12 +16,14 @@ export function useAPI<T = unknown>(api: string, options?: APIOptions): Promise<
   // for clients that do not have a session.
   const baseHeaders: Record<string, string> = {}
   const token = getToken()
-  if (token) baseHeaders.Authorization = `Bearer ${token}`
+  if (token)
+    baseHeaders.Authorization = `Bearer ${token}`
 
   const method = (options?.method ?? 'GET').toString().toUpperCase()
   if (STATE_CHANGING.has(method)) {
     const csrf = getCsrf()
-    if (csrf) baseHeaders['x-csrf-token'] = csrf
+    if (csrf)
+      baseHeaders['x-csrf-token'] = csrf
   }
 
   const mergedOptions = defu(options || {}, {

@@ -54,8 +54,8 @@ jobs:
           # Pin the version. Bump deliberately and update the checksum
           # together. The previous workflow piped the live install script
           # straight into bash without verification.
-          OPENCODE_VERSION: '0.4.0'
-          OPENCODE_SHA256: '__REPLACE_WITH_PINNED_DIGEST__'
+          OPENCODE_VERSION: 0.4.0
+          OPENCODE_SHA256: __REPLACE_WITH_PINNED_DIGEST__
         run: |
           set -euo pipefail
           # If you need to enable the assistant, replace OPENCODE_SHA256

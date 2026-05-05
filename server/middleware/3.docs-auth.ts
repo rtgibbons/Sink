@@ -15,22 +15,28 @@ async function sha256Hex(input: string): Promise<string> {
 }
 
 function constTimeStrEq(a: string, b: string): boolean {
-  if (a.length !== b.length) return false
+  if (a.length !== b.length)
+    return false
   let diff = 0
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
   return diff === 0
 }
 
 export default eventHandler(async (event) => {
-  if (!event.path.startsWith('/_docs/')) return
+  if (!event.path.startsWith('/_docs/'))
+    return
 
   const { siteToken } = useRuntimeConfig(event)
+  if (!siteToken || siteToken === '__nuxt_site_token_required__' || siteToken.length < 8) {
+    throw createError({ status: 503, statusText: 'Server is not configured.' })
+  }
   const expectedHash = await sha256Hex(siteToken)
 
   const bearer = getHeader(event, 'Authorization')?.replace(/^Bearer\s+/, '')
   if (bearer) {
     const presentedHash = await sha256Hex(bearer)
-    if (constTimeStrEq(presentedHash, expectedHash)) return
+    if (constTimeStrEq(presentedHash, expectedHash))
+      return
   }
 
   const sid = getCookie(event, 'sink_session')
@@ -38,7 +44,8 @@ export default eventHandler(async (event) => {
     const { cloudflare } = event.context
     if (cloudflare?.env?.KV) {
       const sess = await cloudflare.env.KV.get(`session:${sid}`, { type: 'json' })
-      if (sess) return
+      if (sess)
+        return
     }
   }
 

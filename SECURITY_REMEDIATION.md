@@ -8,18 +8,18 @@ from `/tmp/claude_code_output.md` (audit source: `local_audit/docs/codex/securit
 
 ## Findings & Status
 
-| ID | Severity | Title | Status |
-|----|----------|-------|--------|
-| 001 | Critical | AI fetch header leak + SSRF | implemented |
-| 002 | High | URL scheme allowlist | implemented |
-| 003 | High | Link password verifiers (PBKDF2) | implemented |
-| 004 | High | Admin token handling | implemented |
-| 005 | Medium | Upload MIME validation + nosniff | implemented |
-| 006 | Medium | OpenAPI docs gating | implemented |
-| 007 | Medium | Global security headers + CSP | implemented |
-| 008 | Medium | Analytics/log query caps | implemented |
-| 009 | High | Dependency audit gate | implemented (CI gate added; deps left at known-good versions to avoid breaking changes) |
-| 010 | Medium | Issue assistant workflow hardening | implemented |
+| ID  | Severity | Title                              | Status                                                                                  |
+| --- | -------- | ---------------------------------- | --------------------------------------------------------------------------------------- |
+| 001 | Critical | AI fetch header leak + SSRF        | implemented                                                                             |
+| 002 | High     | URL scheme allowlist               | implemented                                                                             |
+| 003 | High     | Link password verifiers (PBKDF2)   | implemented                                                                             |
+| 004 | High     | Admin token handling               | implemented                                                                             |
+| 005 | Medium   | Upload MIME validation + nosniff   | implemented                                                                             |
+| 006 | Medium   | OpenAPI docs gating                | implemented                                                                             |
+| 007 | Medium   | Global security headers + CSP      | implemented                                                                             |
+| 008 | Medium   | Analytics/log query caps           | implemented                                                                             |
+| 009 | High     | Dependency audit gate              | implemented (CI gate added; deps left at known-good versions to avoid breaking changes) |
+| 010 | Medium   | Issue assistant workflow hardening | implemented                                                                             |
 
 ## Required Operational Steps Post-Deploy
 
@@ -102,7 +102,7 @@ Baseline against this branch (umbrella commit, before any deps bumped):
   Cloudflare Worker runtime.
 
 The CI gate (`.github/workflows/security-audit.yml`) hard-fails the build on
-prod high/critical advisories and only *reports* dev findings. Bumping the
+prod high/critical advisories and only _reports_ dev findings. Bumping the
 entire dev toolchain (Nuxt 4 minor, devtools, vue-tsc, vite) is outside the
 safe scope of this remediation pass — those upgrades require their own
 regression cycle and are tracked separately. The CI gate guarantees that any

@@ -76,7 +76,7 @@ export async function rateLimit(event: H3Event, opts: RateLimitOptions): Promise
 export async function enforceRateLimit(event: H3Event, opts: RateLimitOptions): Promise<void> {
   const result = await rateLimit(event, opts)
   if (!result.allowed) {
-    setHeader(event, 'Retry-After', String(result.retryAfterSec))
+    setResponseHeader(event, 'Retry-After', result.retryAfterSec)
     throw createError({ status: 429, statusText: 'Too Many Requests' })
   }
 }

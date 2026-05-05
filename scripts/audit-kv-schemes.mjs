@@ -18,7 +18,8 @@ const APPLY = process.argv.includes('--apply')
 const NAMESPACE_BINDING = 'KV'
 
 function isHttpsLike(value) {
-  if (typeof value !== 'string') return true // skip undefined fields
+  if (typeof value !== 'string')
+    return true // skip undefined fields
   try {
     const u = new URL(value)
     return u.protocol === 'http:' || u.protocol === 'https:'
