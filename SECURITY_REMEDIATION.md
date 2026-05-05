@@ -91,6 +91,24 @@ records (dual-read).
 - `pnpm build` — output bundles
 - `pnpm audit --prod --audit-level=high` — runtime advisories (CI gate)
 
+## Phase 9 Notes — Dependency Audit
+
+Baseline against this branch (umbrella commit, before any deps bumped):
+
+- `pnpm audit --prod --audit-level=high` → **no findings** (clean).
+- `pnpm audit --audit-level=high` → 43 high + 1 critical, all in **dev**
+  toolchain transitive paths (notably `@nuxt/devtools` → `simple-git`,
+  `@babel/runtime`, `brace-expansion`, etc.). These do not ship to the
+  Cloudflare Worker runtime.
+
+The CI gate (`.github/workflows/security-audit.yml`) hard-fails the build on
+prod high/critical advisories and only *reports* dev findings. Bumping the
+entire dev toolchain (Nuxt 4 minor, devtools, vue-tsc, vite) is outside the
+safe scope of this remediation pass — those upgrades require their own
+regression cycle and are tracked separately. The CI gate guarantees that any
+advisory which does reach a production-shipped dependency will fail future
+PRs.
+
 ## Known Issues / Pre-existing
 
 - Vitest pool requires Cloudflare Workers runtime (`@cloudflare/vitest-pool-workers`),
