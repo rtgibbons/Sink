@@ -45,21 +45,26 @@ export default eventHandler(async (event) => {
     throw createError({ status: 400, statusText: 'Invalid slug format' })
   }
 
-  if (!IMAGE_ALLOWED_TYPES.includes(file.type)) {
-    throw createError({ status: 400, statusText: 'Invalid file type. Allowed: jpeg, png, webp, gif' })
-  }
-
   if (file.size > IMAGE_MAX_SIZE) {
     throw createError({ status: 400, statusText: 'File size exceeds 5MB limit' })
   }
 
-  const ext = file.type.split('/')[1]
+  // Read bytes once for both sniffing and upload.
+  const arrayBuffer = await file.arrayBuffer()
+
+  // Sniff magic bytes; ignore client-supplied Content-Type entirely.
+  const sniffedType = sniffImageType(arrayBuffer)
+  if (!sniffedType || !IMAGE_ALLOWED_TYPES.includes(sniffedType)) {
+    throw createError({ status: 400, statusText: 'Invalid file type. Allowed: jpeg, png, webp, gif' })
+  }
+
+  const ext = sniffedType.split('/')[1]
   const key = `images/${slug}/${nanoid(10)()}.${ext}`
 
-  const arrayBuffer = await file.arrayBuffer()
   await R2.put(key, arrayBuffer, {
     httpMetadata: {
-      contentType: file.type,
+      // Use sniffed type, not file.type — declared type is untrusted.
+      contentType: sniffedType,
     },
   })
 

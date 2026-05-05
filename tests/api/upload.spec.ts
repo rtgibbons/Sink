@@ -83,6 +83,34 @@ describe('/api/upload/image', () => {
     expect(response.status).toBe(400)
   })
 
+  it('rejects non-image bytes even when claimed Content-Type is image/png', async () => {
+    const formData = new FormData()
+    // /etc/hosts-style content; magic bytes definitely not a PNG
+    const fakePng = new File([new TextEncoder().encode('127.0.0.1 localhost\n')], 'evil.png', { type: 'image/png' })
+    formData.append('file', fakePng)
+    formData.append('slug', 'magic-byte-test')
+
+    const response = await fetchWithAuth('/api/upload/image', {
+      method: 'POST',
+      body: formData,
+    })
+    expect(response.status).toBe(400)
+  })
+
+  it('serves uploaded asset with X-Content-Type-Options nosniff', async () => {
+    const formData = new FormData()
+    formData.append('file', new File([TEST_PNG_BYTES], 'test.png', { type: 'image/png' }))
+    formData.append('slug', 'nosniff-asset')
+    const response = await fetchWithAuth('/api/upload/image', { method: 'POST', body: formData })
+    expect(response.status).toBe(200)
+    const data = await response.json() as { url: string }
+
+    const get = await fetch(data.url)
+    expect(get.status).toBe(200)
+    expect(get.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(get.headers.get('content-type')).toBe('image/png')
+  })
+
   it('returns 401 when accessing without auth', async () => {
     const formData = new FormData()
     formData.append('slug', 'test-slug')
