@@ -81,6 +81,17 @@ export default eventHandler(async (event) => {
     throw createError({ status: 401, statusText: 'Unauthorized' })
   }
 
+  // Bound expensive analytics queries even from authenticated callers. A
+  // compromised dashboard session should not be able to spray the analytics
+  // dataset.
+  if (event.path.startsWith('/api/logs/') || event.path.startsWith('/api/stats/')) {
+    await enforceRateLimit(event, {
+      bucket: `analytics:${getClientIp(event)}`,
+      limit: 60,
+      windowSec: 60,
+    })
+  }
+
   // Double-submit CSRF check for state-changing requests when the caller is
   // session-authenticated (not bearer). Bearer clients are typically scripts
   // that supply their own credentials per request and are not vulnerable to

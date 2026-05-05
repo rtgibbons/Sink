@@ -9,7 +9,10 @@ function query2sql(query: Query, event: H3Event): string {
   const { dataset } = useRuntimeConfig(event)
   const sql = select(`*`).from(dataset).where(filter).orderBy('timestamp DESC')
   appendTimeFilter(sql, query)
-  return sql.toString()
+  // Bound the result set. The Zod schema clamps limit to [1, 500]; this
+  // re-applies the bound at SQL emit time as defence in depth.
+  const bounded = Math.min(500, Math.max(1, Math.floor(query.limit)))
+  return `${sql.toString()} LIMIT ${bounded}`
 }
 
 interface WAEEvents {

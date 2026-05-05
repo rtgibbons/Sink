@@ -24,7 +24,7 @@ function query2sql(query: z.infer<typeof MetricsQuerySchema>, event: H3Event): s
 
   appendTimeFilter(sql, query)
 
-  const limit = Math.max(0, Math.floor(query.limit))
+  const limit = Math.min(500, Math.max(1, Math.floor(query.limit)))
   return `${sql.toString()} LIMIT ${limit}`
 }
 
