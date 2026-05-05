@@ -26,6 +26,18 @@ export default eventHandler(async (event) => {
   const url = (await getValidatedQuery(event, z.object({
     url: z.string().url(),
   }).parse)).url
+
+  // Reject SSRF-prone targets (loopback, RFC1918, link-local, non-http(s)).
+  try {
+    assertSafeOutboundUrl(url)
+  }
+  catch (err) {
+    if (err instanceof UnsafeUrlError) {
+      throw createError({ status: 400, statusText: `Unsafe URL: ${err.message}` })
+    }
+    throw err
+  }
+
   const { cloudflare } = event.context
   const { AI } = cloudflare.env
 
@@ -36,7 +48,7 @@ export default eventHandler(async (event) => {
   const { aiPrompt, aiModel } = useRuntimeConfig(event)
   const { slugRegex } = useAppConfig()
 
-  const markdown = await fetchPageMarkdown(event, url, AI)
+  const markdown = await fetchPageMarkdown(url, AI)
   const userContent = markdown
     ? `URL: ${url}\n\nPage content:\n${markdown}`
     : url
