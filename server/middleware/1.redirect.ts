@@ -1,4 +1,5 @@
 import type { Link } from '@/types'
+import { isWebUrl } from '#shared/schemas/link'
 import { parsePath, withQuery } from 'ufo'
 
 const SOCIAL_BOTS = [
@@ -83,6 +84,17 @@ export default eventHandler(async (event) => {
         setHeader(event, 'Content-Type', 'text/html; charset=utf-8')
         setHeader(event, 'Cache-Control', 'no-store')
         return html
+      }
+
+      // Defence in depth against pre-existing KV records created before the
+      // http(s)-only schema was enforced. If the stored target URL (or any
+      // platform-specific override that may be selected later) is not a
+      // safe http(s) URL, refuse to redirect or render unsanitized content.
+      if (!isWebUrl(link.url) || (link.apple && !isWebUrl(link.apple)) || (link.google && !isWebUrl(link.google))) {
+        setHeader(event, 'Content-Type', 'text/html; charset=utf-8')
+        setHeader(event, 'Cache-Control', 'no-store')
+        setResponseStatus(event, 410)
+        return '<!doctype html><meta charset=utf-8><title>Gone</title><h1>Link unavailable</h1><p>This link refers to an unsupported destination and has been disabled.</p>'
       }
 
       // Password protection check

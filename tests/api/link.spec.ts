@@ -70,6 +70,30 @@ describe.sequential('/api/link/create', () => {
     expect(response.status).toBe(400)
   })
 
+  it('rejects javascript: URLs', async () => {
+    const response = await postJson('/api/link/create', { url: 'javascript:alert(1)', slug: 'js-scheme-test' })
+    expect(response.status).toBe(400)
+  })
+
+  it('rejects data: URLs', async () => {
+    const response = await postJson('/api/link/create', { url: 'data:text/html,<script>alert(1)</script>', slug: 'data-scheme-test' })
+    expect(response.status).toBe(400)
+  })
+
+  it('rejects file: URLs', async () => {
+    const response = await postJson('/api/link/create', { url: 'file:///etc/passwd', slug: 'file-scheme-test' })
+    expect(response.status).toBe(400)
+  })
+
+  it('rejects javascript: in apple/google override', async () => {
+    const response = await postJson('/api/link/create', {
+      url: 'https://example.com/',
+      slug: 'override-scheme-test',
+      apple: 'javascript:alert(1)',
+    })
+    expect(response.status).toBe(400)
+  })
+
   it('returns 401 when accessing without auth', async () => {
     const response = await postJson('/api/link/create', {}, false)
     expect(response.status).toBe(401)

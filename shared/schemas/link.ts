@@ -7,9 +7,31 @@ const slugDefaultLength = +useRuntimeConfig().public.slugDefaultLength
 
 export const nanoid = (length: number = slugDefaultLength) => customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', length)
 
+// Allow only http(s) URL targets for redirect destinations and platform-specific
+// override URLs. Prior versions accepted any RFC-3986 URI (including
+// `javascript:`, `data:`, `file:`), which the redirect middleware then served
+// via sendRedirect/template injection.
+export const WebUrlSchema = z.string().trim().max(2048).superRefine((value, ctx) => {
+  let parsed: URL
+  try {
+    parsed = new URL(value)
+  }
+  catch {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid URL' })
+    return
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Only http(s) URLs are allowed' })
+  }
+})
+
+export function isWebUrl(value: unknown): value is string {
+  return WebUrlSchema.safeParse(value).success
+}
+
 export const LinkSchema = z.object({
   id: z.string().trim().max(26).default(nanoid(10)),
-  url: z.string().trim().url().max(2048),
+  url: WebUrlSchema,
   slug: z.string().trim().max(2048).regex(new RegExp(slugRegex)).default(nanoid()),
   comment: z.string().trim().max(2048).optional(),
   createdAt: z.number().int().safe().default(() => Math.floor(Date.now() / 1000)),
@@ -21,8 +43,8 @@ export const LinkSchema = z.object({
   title: z.string().trim().max(256).optional(),
   description: z.string().trim().max(2048).optional(),
   image: z.string().trim().max(128).optional(),
-  apple: z.string().trim().url().max(2048).optional(),
-  google: z.string().trim().url().max(2048).optional(),
+  apple: WebUrlSchema.optional(),
+  google: WebUrlSchema.optional(),
   cloaking: z.boolean().optional(),
   redirectWithQuery: z.boolean().optional(),
   password: z.string().trim().min(1).max(128).optional(),
