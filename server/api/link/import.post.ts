@@ -92,7 +92,7 @@ export default eventHandler(async (event) => {
       }
 
       const now = Math.floor(Date.now() / 1000)
-      const link = {
+      const link: Record<string, unknown> = {
         id: linkData.id || nanoid(10)(),
         url: linkData.url,
         slug,
@@ -105,7 +105,18 @@ export default eventHandler(async (event) => {
         image: linkData.image,
       }
 
-      await putLink(event, link)
+      // If imported record has a plaintext password (legacy export), hash it
+      // before persist. Drop incoming verifier fields silently — we only
+      // accept verifier material from our own hashing path.
+      const incomingPassword = (linkData as { password?: string }).password
+      if (incomingPassword) {
+        const verifier = await hashLinkPassword(incomingPassword)
+        link.passwordHash = verifier.passwordHash
+        link.passwordSalt = verifier.passwordSalt
+        link.passwordAlgo = verifier.passwordAlgo
+      }
+
+      await putLink(event, link as never)
       result.successItems.push({ index: i, slug, url: linkData.url })
       result.success++
     }

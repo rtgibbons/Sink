@@ -39,6 +39,11 @@ describe('/api/logs/events', () => {
     expect(data).toBeInstanceOf(Array)
   })
 
+  it('rejects oversize limit parameter', async () => {
+    const response = await fetchWithAuth('/api/logs/events?slug=0&limit=10000')
+    expect(response.status).toBe(400)
+  })
+
   it('returns 401 when accessing without auth', async () => {
     const response = await fetch('/api/logs/events?slug=0')
 

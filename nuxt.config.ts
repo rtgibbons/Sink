@@ -2,6 +2,24 @@ import process from 'node:process'
 import tailwindcss from '@tailwindcss/vite'
 import { currentLocales } from './i18n/i18n'
 
+// Resolve the site token. NUXT_SITE_TOKEN is the only acceptable production
+// value and must be provided at runtime via `wrangler secret put`. Build /
+// type-check / preview environments fall back to a sentinel placeholder so
+// the build does not bake a real token into artifacts. The auth middleware
+// rejects the placeholder at request time when NODE_ENV=production.
+const SITE_TOKEN_PLACEHOLDER = '__nuxt_site_token_required__'
+function resolveSiteToken(): string {
+  const explicit = process.env.NUXT_SITE_TOKEN
+  if (explicit && explicit.length >= 8)
+    return explicit
+  if (process.env.NODE_ENV === 'production') {
+    console.warn('[nuxt.config] NUXT_SITE_TOKEN missing at config-load time; runtime auth will fail closed until a Workers secret is bound.')
+    return SITE_TOKEN_PLACEHOLDER
+  }
+  console.warn('[nuxt.config] NUXT_SITE_TOKEN is unset; generating a session-only random token (DEV ONLY).')
+  return crypto.randomUUID()
+}
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   extends: ['./layers/dashboard'],
@@ -19,7 +37,7 @@ export default defineNuxtConfig({
     classSuffix: '',
   },
   runtimeConfig: {
-    siteToken: process.env.NUXT_SITE_TOKEN || crypto.randomUUID(),
+    siteToken: resolveSiteToken(),
     redirectStatusCode: '301',
     linkCacheTtl: 60,
     redirectWithQuery: false,
@@ -76,7 +94,10 @@ export default defineNuxtConfig({
     },
     timing: true,
     openAPI: {
-      production: 'runtime',
+      // Public OpenAPI docs are gated. Set NUXT_OPENAPI_RUNTIME=true to
+      // expose runtime docs (which are then guarded by admin auth via
+      // server/middleware/3.docs-auth.ts).
+      production: process.env.NUXT_OPENAPI_RUNTIME === 'true' ? 'runtime' : false,
       meta: {
         title: 'Sink API',
         description: 'A Simple / Speedy / Secure Link Shortener with Analytics, 100% run on Cloudflare.',

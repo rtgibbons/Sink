@@ -6,8 +6,10 @@ export type { Link }
 
 export type LinkUpdateType = 'create' | 'edit' | 'delete'
 
-// Form data derived from Link, with DateValue for expiration and required strings for optional fields
-type LinkFormFields = Omit<Link, 'id' | 'createdAt' | 'updatedAt' | 'expiration'> & {
+// Form data derived from Link, with DateValue for expiration and required
+// strings for optional fields. Password verifier fields are persisted server-
+// side only and never round-trip through the form.
+type LinkFormFields = Omit<Link, 'id' | 'createdAt' | 'updatedAt' | 'expiration' | 'passwordHash' | 'passwordSalt' | 'passwordAlgo'> & {
   expiration: DateValue | undefined
 }
 

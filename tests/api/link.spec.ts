@@ -70,6 +70,30 @@ describe.sequential('/api/link/create', () => {
     expect(response.status).toBe(400)
   })
 
+  it('rejects javascript: URLs', async () => {
+    const response = await postJson('/api/link/create', { url: 'javascript:alert(1)', slug: 'js-scheme-test' })
+    expect(response.status).toBe(400)
+  })
+
+  it('rejects data: URLs', async () => {
+    const response = await postJson('/api/link/create', { url: 'data:text/html,<script>alert(1)</script>', slug: 'data-scheme-test' })
+    expect(response.status).toBe(400)
+  })
+
+  it('rejects file: URLs', async () => {
+    const response = await postJson('/api/link/create', { url: 'file:///etc/passwd', slug: 'file-scheme-test' })
+    expect(response.status).toBe(400)
+  })
+
+  it('rejects javascript: in apple/google override', async () => {
+    const response = await postJson('/api/link/create', {
+      url: 'https://example.com/',
+      slug: 'override-scheme-test',
+      apple: 'javascript:alert(1)',
+    })
+    expect(response.status).toBe(400)
+  })
+
   it('returns 401 when accessing without auth', async () => {
     const response = await postJson('/api/link/create', {}, false)
     expect(response.status).toBe(401)
@@ -175,20 +199,53 @@ describe.sequential('/api/link/edit', () => {
     expect(data).toHaveProperty('shortLink')
   })
 
-  it('removes password when not provided in edit', async () => {
+  it('hashes password on create and never returns plaintext', async () => {
     const slug = testLinkPayload.slug
 
     // Set a password on the link
     const setPasswordResponse = await putJson('/api/link/edit', { ...testLinkPayload, password: 'secret123' })
     expect(setPasswordResponse.status).toBe(201)
-    const setData = await setPasswordResponse.json() as { link: { password?: string } }
-    expect(setData.link.password).toBe('secret123')
+    const setData = await setPasswordResponse.json() as { link: { password?: string, passwordHash?: string, passwordSalt?: string, passwordAlgo?: string, passwordProtected?: boolean } }
+    // Plaintext and verifier material must not be returned to the client.
+    expect(setData.link.password).toBeUndefined()
+    expect(setData.link.passwordHash).toBeUndefined()
+    expect(setData.link.passwordSalt).toBeUndefined()
+    expect(setData.link.passwordAlgo).toBeUndefined()
+    // Caller can still tell it is password-protected.
+    expect(setData.link.passwordProtected).toBe(true)
 
     // Edit the link without providing a password (user cleared the field)
     const removePasswordResponse = await putJson('/api/link/edit', { url: testLinkPayload.url, slug })
     expect(removePasswordResponse.status).toBe(201)
-    const removeData = await removePasswordResponse.json() as { link: { password?: string } }
-    expect(removeData.link.password).toBeUndefined()
+    const removeData = await removePasswordResponse.json() as { link: { passwordProtected?: boolean } }
+    expect(removeData.link.passwordProtected).toBeUndefined()
+  })
+
+  it('export/list never include password material', async () => {
+    const slug = `pwd-export-test-${Date.now()}`
+    const create = await postJson('/api/link/create', { url: 'https://example.com/', slug, password: 'secret-export' })
+    expect(create.status).toBe(201)
+
+    const exportResponse = await fetchWithAuth('/api/link/export')
+    expect(exportResponse.status).toBe(200)
+    const exportText = await exportResponse.text()
+    expect(exportText).not.toContain('secret-export')
+    expect(exportText).not.toContain('"passwordHash"')
+    expect(exportText).not.toContain('"passwordSalt"')
+
+    const listResponse = await fetchWithAuth('/api/link/list?limit=100')
+    expect(listResponse.status).toBe(200)
+    const listText = await listResponse.text()
+    expect(listText).not.toContain('secret-export')
+    expect(listText).not.toContain('"passwordHash"')
+
+    const queryResponse = await fetchWithAuth(`/api/link/query?slug=${slug}`)
+    expect(queryResponse.status).toBe(200)
+    const queryText = await queryResponse.text()
+    expect(queryText).not.toContain('secret-export')
+    expect(queryText).not.toContain('"passwordHash"')
+
+    await postJson('/api/link/delete', { slug })
   })
 
   it('removes optional fields when not provided in edit', async () => {

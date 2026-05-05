@@ -34,9 +34,19 @@ export default eventHandler(async (event) => {
     throw createError({ status: 404, statusText: 'Image not found' })
   }
 
+  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
   const contentType = object.httpMetadata?.contentType || 'application/octet-stream'
 
+  // Refuse to serve anything that isn't an allowlisted image type. Older
+  // records uploaded before sniffing may carry untrusted content types; treat
+  // those as 415.
+  if (!allowedTypes.has(contentType)) {
+    throw createError({ status: 415, statusText: 'Unsupported asset type' })
+  }
+
   setHeader(event, 'Content-Type', contentType)
+  setHeader(event, 'X-Content-Type-Options', 'nosniff')
+  setHeader(event, 'Content-Security-Policy', 'default-src \'none\'; img-src \'self\'; style-src \'none\'; script-src \'none\'')
   setHeader(event, 'Cache-Control', 'public, max-age=31536000, immutable')
   setHeader(event, 'ETag', object.etag)
 

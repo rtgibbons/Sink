@@ -19,7 +19,10 @@ export const QuerySchema = z.object({
   browserType: z.string().optional(),
   device: z.string().optional(),
   deviceType: z.string().optional(),
-  limit: z.coerce.number().int().safe().default(listQueryLimit),
+  // Cap inbound limit aggressively. listQueryLimit is the env-configured
+  // default, but a malicious client could otherwise pass an unbounded value
+  // and trigger expensive SQL against the analytics dataset.
+  limit: z.coerce.number().int().min(1).max(500).default(Math.min(500, listQueryLimit)),
 })
 
 export type Query = z.infer<typeof QuerySchema>

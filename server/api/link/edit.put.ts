@@ -85,8 +85,26 @@ export default eventHandler(async (event) => {
       delete newLink[field]
     }
   }
+
+  // Password lifecycle for edit:
+  //   - if input includes plaintext `password`: hash it, store verifier, drop plaintext
+  //   - if input omits `password`: clear password and any verifier fields (user removed protection)
+  //   - existing legacy plaintext on the record is dropped during this edit either way
+  delete newLink.password
+  if (link.password) {
+    const verifier = await hashLinkPassword(link.password)
+    newLink.passwordHash = verifier.passwordHash
+    newLink.passwordSalt = verifier.passwordSalt
+    newLink.passwordAlgo = verifier.passwordAlgo
+  }
+  else {
+    delete newLink.passwordHash
+    delete newLink.passwordSalt
+    delete newLink.passwordAlgo
+  }
+
   await putLink(event, newLink)
   setResponseStatus(event, 201)
   const shortLink = buildShortLink(event, newLink.slug)
-  return { link: newLink, shortLink }
+  return { link: stripPasswordMaterial(newLink), shortLink }
 })

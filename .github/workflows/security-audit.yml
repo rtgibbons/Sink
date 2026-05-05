@@ -1,0 +1,42 @@
+name: security-audit
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master, security/**]
+  schedule:
+    # Re-check weekly so newly disclosed advisories get caught even between PRs.
+    - cron: '17 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  pnpm-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install dependencies (no scripts)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Audit production dependencies (high+)
+        # The application bundles only runtime deps into Workers — most
+        # advisories surface in dev tooling. We hard-fail on production
+        # high/critical advisories. Document exceptions in
+        # SECURITY_REMEDIATION.md if any are intentionally muted.
+        run: pnpm audit --prod --audit-level=high
+
+      - name: Audit all dependencies (informational)
+        # Don't fail the build on dev advisories; just report them.
+        run: pnpm audit --audit-level=high || true

@@ -12,7 +12,10 @@
     "nodejs_compat"
   ],
   "keep_vars": true,
-  "upload_source_maps": true,
+  // Source maps are NOT uploaded by default. Enabling this leaks any
+  // build-time string (including secrets accidentally embedded) to the
+  // observability backend. Re-enable only after auditing the bundle.
+  "upload_source_maps": false,
   "observability": {
     "logs": {
       "enabled": true

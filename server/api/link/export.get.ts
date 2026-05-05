@@ -23,7 +23,13 @@ export default eventHandler(async (event) => {
   const limit = +kvBatchLimit
 
   const list = await listLinks(event, { limit, cursor })
-  const links = list.links.filter((link): link is Link => link !== null)
+  // Strip password material from every exported record. Legacy plaintext
+  // password fields and current verifier fields are both removed; a boolean
+  // `passwordProtected` flag is projected so downstream consumers know which
+  // links require a password without ever seeing the verifier.
+  const links = list.links
+    .filter((link): link is Link => link !== null)
+    .map(link => stripPasswordMaterial(link)) as Link[]
 
   const exportData: ExportData = {
     version: '1.0',
