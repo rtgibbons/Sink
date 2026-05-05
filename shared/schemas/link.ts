@@ -29,6 +29,14 @@ export function isWebUrl(value: unknown): value is string {
   return WebUrlSchema.safeParse(value).success
 }
 
+// Persisted password verifier fields. Stored on the KV record; never
+// returned to clients (see stripPasswordMaterial).
+const passwordVerifierFields = {
+  passwordHash: z.string().trim().max(256).optional(),
+  passwordSalt: z.string().trim().max(128).optional(),
+  passwordAlgo: z.literal('pbkdf2-sha256-v1').optional(),
+}
+
 export const LinkSchema = z.object({
   id: z.string().trim().max(26).default(nanoid(10)),
   url: WebUrlSchema,
@@ -47,8 +55,10 @@ export const LinkSchema = z.object({
   google: WebUrlSchema.optional(),
   cloaking: z.boolean().optional(),
   redirectWithQuery: z.boolean().optional(),
+  // Plaintext password is accepted on INPUT only. Server hashes before persist.
   password: z.string().trim().min(1).max(128).optional(),
   unsafe: z.boolean().optional(),
+  ...passwordVerifierFields,
 })
 
 export type Link = z.infer<typeof LinkSchema>

@@ -65,8 +65,17 @@ export default eventHandler(async (event) => {
     })
   }
 
+  // Hash the plaintext password before persisting; never store plaintext.
+  if (link.password) {
+    const verifier = await hashLinkPassword(link.password)
+    delete link.password
+    link.passwordHash = verifier.passwordHash
+    link.passwordSalt = verifier.passwordSalt
+    link.passwordAlgo = verifier.passwordAlgo
+  }
+
   await putLink(event, link)
   setResponseStatus(event, 201)
   const shortLink = buildShortLink(event, link.slug)
-  return { link, shortLink }
+  return { link: stripPasswordMaterial(link), shortLink }
 })

@@ -87,12 +87,14 @@ export function generatePasswordHtml(slug: string, options: PasswordHtmlOptions 
 }
 
 interface UnsafeWarningHtmlOptions {
-  password?: string
+  // Signed continuation token (HMAC of slug|exp|nonce). Replaces the prior
+  // mechanism of round-tripping the plaintext password.
+  confirmToken?: string
   locale?: RedirectLocale
 }
 
 export function generateUnsafeWarningHtml(slug: string, targetUrl: string, options: UnsafeWarningHtmlOptions = {}): string {
-  const { password, locale = 'en-US' } = options
+  const { confirmToken, locale = 'en-US' } = options
   const t = REDIRECT_TRANSLATIONS[locale]
   return `<!DOCTYPE html>
 <html lang="${escape(locale)}">
@@ -129,7 +131,7 @@ export function generateUnsafeWarningHtml(slug: string, targetUrl: string, optio
         <div class="actions">
             <a href="javascript:history.back()" class="btn btn-back">${escape(t.goBack)}</a>
             <form method="POST" action="/${escape(slug)}" style="flex:1;display:flex">
-                <input type="hidden" name="confirm" value="true">${password ? `\n                <input type="hidden" name="password" value="${escape(password)}">` : ''}
+                <input type="hidden" name="confirm" value="true">${confirmToken ? `\n                <input type="hidden" name="confirmToken" value="${escape(confirmToken)}">` : ''}
                 <button type="submit" class="btn btn-continue" style="width:100%">${escape(t.continue)}</button>
             </form>
         </div>

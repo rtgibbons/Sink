@@ -46,11 +46,19 @@ export default eventHandler(async (event) => {
   const existingLink = await getLink(event, link.slug)
   if (existingLink) {
     const shortLink = buildShortLink(event, link.slug)
-    return { link: existingLink, shortLink, status: 'existing' }
+    return { link: stripPasswordMaterial(existingLink), shortLink, status: 'existing' }
+  }
+
+  if (link.password) {
+    const verifier = await hashLinkPassword(link.password)
+    delete link.password
+    link.passwordHash = verifier.passwordHash
+    link.passwordSalt = verifier.passwordSalt
+    link.passwordAlgo = verifier.passwordAlgo
   }
 
   await putLink(event, link)
   setResponseStatus(event, 201)
   const shortLink = buildShortLink(event, link.slug)
-  return { link, shortLink, status: 'created' }
+  return { link: stripPasswordMaterial(link), shortLink, status: 'created' }
 })

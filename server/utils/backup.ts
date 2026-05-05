@@ -36,7 +36,12 @@ export async function backupKVToR2(env: Cloudflare.Env, isManual: boolean = fals
       ),
     )
 
-    allLinks.push(...links.filter((link): link is Link => link !== null))
+    // Strip every password-related field at backup time so plaintext
+    // legacy passwords or PBKDF2 verifiers never land in the backup blob.
+    const sanitized = links
+      .filter((link): link is Link => link !== null)
+      .map(link => stripPasswordMaterial(link)) as Link[]
+    allLinks.push(...sanitized)
     cursor = list.list_complete ? undefined : list.cursor
   } while (cursor)
 

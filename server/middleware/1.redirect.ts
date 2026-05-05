@@ -97,28 +97,87 @@ export default eventHandler(async (event) => {
         return '<!doctype html><meta charset=utf-8><title>Gone</title><h1>Link unavailable</h1><p>This link refers to an unsupported destination and has been disabled.</p>'
       }
 
+      const hasPasswordProtection = !!(link.passwordHash || link.password)
+      const { siteToken } = useRuntimeConfig(event)
+
       // Password protection check
-      if (link.password) {
+      if (hasPasswordProtection) {
         const headerPassword = getHeader(event, 'x-link-password')
+
+        const verifySubmitted = async (submitted: string): Promise<boolean> => {
+          // Rate-limit each (slug, ip) tuple to mitigate brute-force.
+          await enforceRateLimit(event, {
+            bucket: `pwd:${slug}:${getClientIp(event)}`,
+            limit: 10,
+            windowSec: 60,
+          })
+
+          if (link!.passwordHash && link!.passwordSalt && link!.passwordAlgo) {
+            return verifyLinkPassword(submitted, {
+              passwordAlgo: link!.passwordAlgo,
+              passwordSalt: link!.passwordSalt,
+              passwordHash: link!.passwordHash,
+            })
+          }
+          // Legacy plaintext path: constant-time compare against the stored
+          // plaintext, then lazy-migrate the record to a PBKDF2 verifier.
+          if (link!.password) {
+            const ok = constantTimeEqualString(submitted, link!.password)
+            if (ok) {
+              try {
+                const verifier = await hashLinkPassword(submitted)
+                const migrated: typeof link = { ...link! }
+                delete migrated.password
+                migrated.passwordHash = verifier.passwordHash
+                migrated.passwordSalt = verifier.passwordSalt
+                migrated.passwordAlgo = verifier.passwordAlgo
+                await putLink(event, migrated as never)
+                // mutate in-memory copy so downstream branches do not re-use plaintext
+                Object.assign(link!, migrated)
+              }
+              catch (err) {
+                console.warn('[redirect] lazy password migration failed:', err)
+              }
+            }
+            return ok
+          }
+          return false
+        }
 
         if (event.method === 'POST') {
           const body = await readBody(event)
           const submittedPassword = body?.password
+          const confirmToken = body?.confirmToken
 
-          if (submittedPassword !== link.password) {
-            return sendNoStoreHtml(generatePasswordHtml(slug, { hasError: true, locale: getLocale() }))
+          if (typeof submittedPassword === 'string' && submittedPassword.length > 0) {
+            const ok = await verifySubmitted(submittedPassword)
+            if (!ok) {
+              return sendNoStoreHtml(generatePasswordHtml(slug, { hasError: true, locale: getLocale() }))
+            }
+            // Password correct: if unsafe, show warning page with a fresh
+            // signed continuation token (NOT the plaintext password).
+            if (link.unsafe && body?.confirm !== 'true') {
+              const confirmTokenIssued = await issueConfirmToken(siteToken, slug)
+              return sendNoStoreHtml(generateUnsafeWarningHtml(slug, link.url, { confirmToken: confirmTokenIssued, locale: getLocale() }))
+            }
           }
-
-          // Password correct - show unsafe warning if needed
-          if (link.unsafe && body?.confirm !== 'true') {
-            return sendNoStoreHtml(generateUnsafeWarningHtml(slug, link.url, { password: link.password, locale: getLocale() }))
+          else if (typeof confirmToken === 'string' && body?.confirm === 'true') {
+            // Continuation step: verify the signed token instead of trusting
+            // a re-submitted plaintext password.
+            const tokenOk = await verifyConfirmToken(siteToken, slug, confirmToken)
+            if (!tokenOk) {
+              return sendNoStoreHtml(generatePasswordHtml(slug, { hasError: true, locale: getLocale() }))
+            }
+          }
+          else {
+            return sendNoStoreHtml(generatePasswordHtml(slug, { locale: getLocale() }))
           }
         }
         else if (headerPassword) {
-          if (headerPassword !== link.password) {
+          const ok = await verifySubmitted(String(headerPassword))
+          if (!ok) {
             throw createError({ status: 403, statusText: 'Incorrect password' })
           }
-          // Header-password path: check unsafe warning via x-link-confirm header
           if (link.unsafe && getHeader(event, 'x-link-confirm') !== 'true') {
             throw createError({ status: 403, statusText: 'Unsafe link: confirmation required (set x-link-confirm: true header)' })
           }
@@ -129,7 +188,7 @@ export default eventHandler(async (event) => {
       }
 
       // Unsafe link warning (for links without password)
-      if (!link.password && link.unsafe) {
+      if (!hasPasswordProtection && link.unsafe) {
         if (event.method === 'POST') {
           const body = await readBody(event)
           if (body?.confirm !== 'true') {
